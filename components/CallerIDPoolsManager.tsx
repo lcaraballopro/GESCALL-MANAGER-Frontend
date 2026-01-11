@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "./ui/button";
+import { StandardPageHeader } from "./ui/layout/StandardPageHeader";
+import { useAuthStore } from "@/stores/authStore";
 import { Input } from "./ui/input";
 import { Search, Plus, Trash2, ArrowLeft, ArrowRight, Phone, Users, ToggleLeft, ToggleRight, Upload, FileText, ArrowLeftCircle } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -83,6 +85,8 @@ export function CallerIDPoolsManager() {
     // Delete dialog
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [poolToDelete, setPoolToDelete] = useState<Pool | null>(null);
+
+    const user = useAuthStore(state => state.getUser());
 
     // Fetch pools
     const fetchPools = async (page = 1, search = "") => {
@@ -348,45 +352,62 @@ export function CallerIDPoolsManager() {
                     </div>
                 </div>
 
-                {/* Area Codes Summary */}
-                <div className="flex-shrink-0 mb-4 p-3 bg-slate-50 rounded-lg border flex gap-4 flex-wrap">
-                    <div className="text-sm"><strong>{selectedPool.total_numbers}</strong> números totales</div>
-                    <div className="text-sm"><strong>{selectedPool.active_numbers}</strong> activos</div>
-                    <div className="text-sm text-slate-500">|</div>
-                    {poolAreaCodes.slice(0, 8).map(ac => (
-                        <div key={ac.area_code} className="text-sm">
-                            <Badge variant="outline" className="font-mono">{ac.area_code}</Badge>
-                            <span className="ml-1 text-slate-500">({ac.count})</span>
-                        </div>
-                    ))}
-                    {poolAreaCodes.length > 8 && <span className="text-sm text-slate-500">+{poolAreaCodes.length - 8} más</span>}
-                </div>
-
-                {/* Tabs */}
+                {/* Tabs, Stats & Actions Toolbar */}
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col min-h-0">
-                    <TabsList className="flex-shrink-0">
-                        <TabsTrigger value="numbers">Números</TabsTrigger>
-                        <TabsTrigger value="import">Importar</TabsTrigger>
-                    </TabsList>
+                    <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-4">
+                        {/* Left Group: Stats & Tabs */}
+                        <div className="flex items-center gap-4 overflow-x-auto pb-2 xl:pb-0 no-scrollbar">
+                            {/* Inline Stats */}
+                            <div className="flex items-center gap-3 text-sm shrink-0">
+                                <span className="font-medium text-slate-700">{selectedPool.total_numbers} <span className="text-slate-500 font-normal">números</span></span>
+                                <span className="font-medium text-emerald-600">{selectedPool.active_numbers} <span className="text-slate-500 font-normal">activos</span></span>
 
-                    {/* Numbers Tab */}
-                    <TabsContent value="numbers" className="flex-1 flex flex-col min-h-0 mt-4">
-                        <div className="flex gap-4 mb-4 items-center">
-                            <div className="relative flex-1 max-w-xs">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                                <Input
-                                    placeholder="Buscar número..."
-                                    value={numbersSearch}
-                                    onChange={(e) => setNumbersSearch(e.target.value)}
-                                    className="pl-9"
-                                />
+                                {poolAreaCodes.length > 0 && (
+                                    <>
+                                        <div className="h-4 w-px bg-slate-200 mx-1" />
+                                        <div className="flex items-center gap-2">
+                                            {poolAreaCodes.slice(0, 4).map(ac => (
+                                                <div key={ac.area_code} className="flex items-center gap-1 bg-slate-100/50 px-1.5 py-0.5 rounded-md border border-slate-200/50">
+                                                    <span className="font-mono text-xs font-medium text-slate-700">{ac.area_code}</span>
+                                                    <span className="text-[10px] text-slate-400">({ac.count})</span>
+                                                </div>
+                                            ))}
+                                            {poolAreaCodes.length > 4 && <span className="text-xs text-slate-400">+{poolAreaCodes.length - 4}</span>}
+                                        </div>
+                                    </>
+                                )}
                             </div>
-                            <Button onClick={() => setIsAddNumberOpen(true)}>
-                                <Plus className="w-4 h-4 mr-2" />
-                                Agregar
-                            </Button>
+
+                            <div className="h-6 w-px bg-slate-200 hidden xl:block" />
+
+                            <TabsList className="bg-slate-100/50">
+                                <TabsTrigger value="numbers">Números</TabsTrigger>
+                                <TabsTrigger value="import">Importar</TabsTrigger>
+                            </TabsList>
                         </div>
 
+                        {/* Right Group: Search & Actions */}
+                        {activeTab === 'numbers' && (
+                            <div className="flex items-center gap-3 w-full xl:w-auto">
+                                <div className="relative flex-1 xl:w-64">
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                                    <Input
+                                        placeholder="Buscar número..."
+                                        value={numbersSearch}
+                                        onChange={(e) => setNumbersSearch(e.target.value)}
+                                        className="pl-9 bg-white"
+                                    />
+                                </div>
+                                <Button onClick={() => setIsAddNumberOpen(true)} className="shrink-0">
+                                    <Plus className="w-4 h-4 mr-2" />
+                                    Agregar
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Numbers Tab Content */}
+                    <TabsContent value="numbers" className="flex-1 flex flex-col min-h-0 mt-0">
                         <div className="flex-1 overflow-auto bg-white rounded-lg border">
                             <Table>
                                 <TableHeader className="sticky top-0 bg-white">
@@ -516,24 +537,23 @@ export function CallerIDPoolsManager() {
 
     // Pool list view
     return (
-        <div className="flex flex-col h-full animate-in fade-in duration-500">
-            {/* Header */}
-            <div className="flex-shrink-0 mb-6">
-                <h1 className="text-2xl font-bold text-slate-900 mb-1">CallerID Pools</h1>
-                <p className="text-slate-500 text-sm">Administra los pools de CallerIDs para rotación por campaña.</p>
-            </div>
-
-            {/* Filters & Actions */}
-            <div className="flex-shrink-0 mb-6 flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-                <div className="relative flex-1 sm:max-w-xs w-full">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <Input placeholder="Buscar pool..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-9" />
+        <div className="flex flex-col h-full p-6 animate-in fade-in duration-500">
+            <StandardPageHeader
+                title="CallerID Pools"
+                username={user?.name || ''}
+                description="Administra los pools de CallerIDs para rotación por campaña."
+            >
+                <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between w-full">
+                    <div className="relative flex-1 sm:max-w-xs w-full">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                        <Input placeholder="Buscar pool..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-9" />
+                    </div>
+                    <Button onClick={openCreateModal}>
+                        <Plus className="w-4 h-4 mr-2" />
+                        Crear Pool
+                    </Button>
                 </div>
-                <Button onClick={openCreateModal}>
-                    <Plus className="w-4 h-4 mr-2" />
-                    Crear Pool
-                </Button>
-            </div>
+            </StandardPageHeader>
 
             {/* Table */}
             <div className="flex-1 overflow-auto bg-white rounded-lg border shadow-sm">

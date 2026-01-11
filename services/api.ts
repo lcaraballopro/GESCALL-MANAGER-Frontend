@@ -167,6 +167,14 @@ class ApiService {
     });
   }
 
+  // NEW: Call log from gescall_call_log table (correct pool CallerID)
+  async getCampaignCallLog(campaignId: string, startDatetime: string, endDatetime: string, limit = 500000) {
+    return this.request(`/campaigns/${campaignId}/call-log`, {
+      method: 'POST',
+      body: JSON.stringify({ startDatetime, endDatetime, limit }),
+    });
+  }
+
   async getCampaignCallerIdSettings(campaignId: string) {
     return this.request(`/campaigns/${campaignId}/callerid-settings`);
   }

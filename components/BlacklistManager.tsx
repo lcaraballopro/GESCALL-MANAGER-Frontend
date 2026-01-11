@@ -1,7 +1,10 @@
+
 import { useState, useEffect } from "react";
 import { Button } from "./ui/button";
+import { StandardPageHeader } from "./ui/layout/StandardPageHeader";
+import { useAuthStore } from "@/stores/authStore";
 import { Input } from "./ui/input";
-import { Search, Plus, Trash2, ArrowLeft, ArrowRight, ShieldBan, RefreshCw, Trash } from "lucide-react";
+import { Search, Plus, Trash2, Download, FileSpreadsheet, RefreshCw, Upload, ArrowLeft, ArrowRight } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Label } from "./ui/label";
@@ -176,20 +179,12 @@ export function BlacklistManager() {
         }
     };
 
-    return (
-        <div className="flex flex-col h-full animate-in fade-in duration-500">
-            {/* Header */}
-            <div className="flex-shrink-0 mb-6">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-2xl font-bold text-slate-900 tracking-tight mb-1">BLACKLIST</h1>
-                    </div>
-                </div>
-            </div>
+    const user = useAuthStore(state => state.getUser());
 
-            {/* Filters & Actions */}
-            <div className="flex-shrink-0 mb-6">
-                <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+    return (
+        <div className="flex flex-col h-full p-6 animate-in fade-in duration-500">
+            <StandardPageHeader title="BLACKLIST" username={user?.name || ''}>
+                <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between w-full">
                     <div className="relative flex-1 sm:max-w-xs w-full">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                         <Input
@@ -200,7 +195,8 @@ export function BlacklistManager() {
                         />
                     </div>
                     <div className="flex items-center gap-2 w-full sm:w-auto">
-                        <Button variant="ghost" size="sm" onClick={handleDownloadTemplate} className="text-slate-500 hover:text-slate-700">
+                        <Button variant="ghost" onClick={handleDownloadTemplate} className="text-slate-500 hover:text-slate-700">
+                            <Download className="w-4 h-4 mr-2" />
                             <span className="underline decoration-dotted underline-offset-4">Descargar Plantilla</span>
                         </Button>
                         <div className="relative">
@@ -213,24 +209,25 @@ export function BlacklistManager() {
                             />
                             <label htmlFor="csv-upload">
                                 <Button variant="outline" className="cursor-pointer" asChild>
-                                    <span>
-                                        <RefreshCw className="w-4 h-4 mr-2" />
-                                        Importar CSV
-                                    </span>
+                                    <span><Upload className="w-4 h-4 mr-2" />Importar CSV</span>
                                 </Button>
                             </label>
                         </div>
+                        <Button
+                            onClick={handleClearAll}
+                            variant="destructive"
+                            disabled={pagination.total === 0}
+                        >
+                            <Trash2 className="w-4 h-4 mr-2" />
+                            Limpiar Todo
+                        </Button>
                         <Button onClick={() => setIsAddModalOpen(true)}>
                             <Plus className="w-4 h-4 mr-2" />
                             Añadir Número
                         </Button>
-                        <Button variant="destructive" onClick={() => setClearAllDialogOpen(true)} disabled={pagination.total === 0}>
-                            <Trash className="w-4 h-4 mr-2" />
-                            Limpiar Todo
-                        </Button>
                     </div>
                 </div>
-            </div>
+            </StandardPageHeader>
 
             {/* Content */}
             <div className="flex-1 overflow-auto min-h-0 bg-white rounded-lg border shadow-sm">
@@ -284,37 +281,39 @@ export function BlacklistManager() {
                         </TableBody>
                     </Table>
                 </div>
-            </div>
+            </div >
 
             {/* Footer / Pagination */}
-            {pagination.pages > 1 && (
-                <div className="flex-shrink-0 mt-4 flex items-center justify-between px-2">
-                    <div className="text-sm text-slate-500">
-                        Mostrando {Math.min((pagination.page - 1) * pagination.limit + 1, pagination.total)} - {Math.min(pagination.page * pagination.limit, pagination.total)} de {pagination.total}
+            {
+                pagination.pages > 1 && (
+                    <div className="flex-shrink-0 mt-4 flex items-center justify-between px-2">
+                        <div className="text-sm text-slate-500">
+                            Mostrando {Math.min((pagination.page - 1) * pagination.limit + 1, pagination.total)} - {Math.min(pagination.page * pagination.limit, pagination.total)} de {pagination.total}
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handlePageChange(pagination.page - 1)}
+                                disabled={pagination.page <= 1}
+                            >
+                                <ArrowLeft className="w-4 h-4" />
+                            </Button>
+                            <span className="text-sm font-medium text-slate-700 min-w-[60px] text-center">
+                                {pagination.page} / {pagination.pages}
+                            </span>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handlePageChange(pagination.page + 1)}
+                                disabled={pagination.page >= pagination.pages}
+                            >
+                                <ArrowRight className="w-4 h-4" />
+                            </Button>
+                        </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handlePageChange(pagination.page - 1)}
-                            disabled={pagination.page <= 1}
-                        >
-                            <ArrowLeft className="w-4 h-4" />
-                        </Button>
-                        <span className="text-sm font-medium text-slate-700 min-w-[60px] text-center">
-                            {pagination.page} / {pagination.pages}
-                        </span>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handlePageChange(pagination.page + 1)}
-                            disabled={pagination.page >= pagination.pages}
-                        >
-                            <ArrowRight className="w-4 h-4" />
-                        </Button>
-                    </div>
-                </div>
-            )}
+                )
+            }
 
             {/* Add Number Modal */}
             <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
@@ -394,6 +393,6 @@ export function BlacklistManager() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-        </div>
+        </div >
     );
 }

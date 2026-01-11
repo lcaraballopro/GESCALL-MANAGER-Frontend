@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Progress } from './ui/progress';
-import { 
-  Users, 
-  TrendingUp, 
+import { Skeleton } from './ui/skeleton';
+import {
+  Users,
+  TrendingUp,
   Phone,
   Eye,
   Play,
@@ -31,13 +32,18 @@ interface Campaign {
   dialingMethod: string;
   activeAgents: number;
   lastActivity: string;
+  hasCallerId?: boolean;
+  hasBlacklist?: boolean;
+  hasWhitelist?: boolean;
+  autoDialLevel?: string;
 }
 
 interface CampaignCompactViewProps {
   campaigns: Campaign[];
+  onSelectCampaign?: (campaign: Campaign) => void;
 }
 
-export function CampaignCompactView({ campaigns }: CampaignCompactViewProps) {
+export function CampaignCompactView({ campaigns, onSelectCampaign }: CampaignCompactViewProps) {
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
@@ -68,8 +74,12 @@ export function CampaignCompactView({ campaigns }: CampaignCompactViewProps) {
   };
 
   const handleOpenDetails = (campaign: Campaign) => {
-    setSelectedCampaign(campaign);
-    setIsDetailsOpen(true);
+    if (onSelectCampaign) {
+      onSelectCampaign(campaign);
+    } else {
+      setSelectedCampaign(campaign);
+      setIsDetailsOpen(true);
+    }
   };
 
   // Función para crear menú contextual por campaña
@@ -157,67 +167,100 @@ export function CampaignCompactView({ campaigns }: CampaignCompactViewProps) {
         {campaigns.map((campaign) => {
           const progressPercentage =
             (campaign.contactedLeads / campaign.totalLeads) * 100;
+          const isLoading = campaign.dialingMethod === 'Cargando...';
 
           return (
             <div
               key={campaign.id}
-              className="bg-white rounded-lg border p-4 hover:shadow-md transition-shadow duration-300 ease-out cursor-pointer"
-              onClick={() => handleOpenDetails(campaign)}
+              className={`bg-white rounded-lg border p-4 transition-shadow duration-300 ease-out ${isLoading
+                ? 'cursor-wait opacity-70'
+                : 'hover:shadow-md cursor-pointer'
+                }`}
+              onClick={() => !isLoading && handleOpenDetails(campaign)}
             >
-                <div className="flex items-center justify-between gap-4">
-                  {/* Name and Status */}
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <h3 className="text-slate-900 truncate">{campaign.name}</h3>
-                        <Badge className={`${getStatusColor(campaign.status)} text-white flex-shrink-0`}>
-                          {getStatusText(campaign.status)}
-                        </Badge>
-                      </div>
+              <div className="flex items-center justify-between gap-4">
+                {/* Name and Status */}
+                <div className="flex items-center gap-3 flex-1 min-w-0">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      {isLoading ? (
+                        <div className="flex items-center gap-2">
+                          <Skeleton className="h-5 w-40" />
+                          <Skeleton className="h-5 w-16 rounded-full" />
+                        </div>
+                      ) : (
+                        <>
+                          <h3 className="text-slate-900 truncate">{campaign.name}</h3>
+                          <Badge className={`${getStatusColor(campaign.status)} text-white flex-shrink-0`}>
+                            {getStatusText(campaign.status)}
+                          </Badge>
+                        </>
+                      )}
+                    </div>
+                    {isLoading ? (
+                      <Skeleton className="h-4 w-32 mt-1" />
+                    ) : (
                       <div className="flex items-center gap-1 text-slate-500">
                         <Phone className="w-3 h-3" />
                         <span>{campaign.dialingMethod}</span>
                       </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Stats */}
+                <div className="flex items-center gap-6">
+                  {/* Progress */}
+                  <div className="w-32">
+                    <div className="flex justify-between mb-1">
+                      <span className="text-slate-500">Progreso</span>
+                      <span className="text-slate-900">
+                        {isLoading ? (
+                          <Skeleton className="h-4 w-8 inline-block" />
+                        ) : (
+                          `${Math.round(progressPercentage)}%`
+                        )}
+                      </span>
+                    </div>
+                    {isLoading ? (
+                      <Skeleton className="h-1.5 w-full rounded-full" />
+                    ) : (
+                      <Progress value={progressPercentage} className="h-1.5" />
+                    )}
+                  </div>
+
+                  {/* Agents */}
+                  <div className="flex items-center gap-2 min-w-[80px]">
+                    <div className="bg-blue-100 rounded-lg p-2">
+                      <Users className="w-4 h-4 text-blue-600" />
+                    </div>
+                    <div>
+                      <div className="text-slate-500">Agentes</div>
+                      {isLoading ? (
+                        <Skeleton className="h-4 w-6" />
+                      ) : (
+                        <div className="text-slate-900">{campaign.activeAgents}</div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Stats */}
-                  <div className="flex items-center gap-6">
-                    {/* Progress */}
-                    <div className="w-32">
-                      <div className="flex justify-between mb-1">
-                        <span className="text-slate-500">Progreso</span>
-                        <span className="text-slate-900">
-                          {Math.round(progressPercentage)}%
-                        </span>
-                      </div>
-                      <Progress value={progressPercentage} className="h-1.5" />
+                  {/* Success Rate */}
+                  <div className="flex items-center gap-2 min-w-[80px]">
+                    <div className="bg-green-100 rounded-lg p-2">
+                      <TrendingUp className="w-4 h-4 text-green-600" />
                     </div>
-
-                    {/* Agents */}
-                    <div className="flex items-center gap-2 min-w-[80px]">
-                      <div className="bg-blue-100 rounded-lg p-2">
-                        <Users className="w-4 h-4 text-blue-600" />
-                      </div>
-                      <div>
-                        <div className="text-slate-500">Agentes</div>
-                        <div className="text-slate-900">{campaign.activeAgents}</div>
-                      </div>
-                    </div>
-
-                    {/* Success Rate */}
-                    <div className="flex items-center gap-2 min-w-[80px]">
-                      <div className="bg-green-100 rounded-lg p-2">
-                        <TrendingUp className="w-4 h-4 text-green-600" />
-                      </div>
-                      <div>
-                        <div className="text-slate-500">% Avance</div>
+                    <div>
+                      <div className="text-slate-500">% Avance</div>
+                      {isLoading ? (
+                        <Skeleton className="h-4 w-10" />
+                      ) : (
                         <div className="text-slate-900">{campaign.successRate}%</div>
-                      </div>
+                      )}
                     </div>
                   </div>
                 </div>
               </div>
+            </div>
           );
         })}
       </div>

@@ -1,7 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Download, FileText, BarChart3, Phone } from 'lucide-react';
-import { UserGreeting } from './UserGreeting';
+import { StandardPageHeader } from './ui/layout/StandardPageHeader';
 
 interface ReportsProps {
   username: string;
@@ -33,21 +33,13 @@ export function Reports({ username }: ReportsProps) {
   ];
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full p-6">
       {/* Header - Static */}
-      <div className="flex-shrink-0 mb-6">
-        <div className="flex items-center justify-between gap-8">
-          <div>
-            <h1 className="text-slate-900 mb-2">Reportes</h1>
-            <p className="text-slate-600">
-              Genera y descarga reportes detallados de tu call center
-            </p>
-          </div>
-          <div className="flex-shrink-0">
-            <UserGreeting username={username} />
-          </div>
-        </div>
-      </div>
+      <StandardPageHeader
+        title="Reportes"
+        username={username}
+        description="Genera y descarga reportes detallados de tu call center"
+      />
 
       {/* Reports Grid - Scrollable */}
       <div className="flex-1 overflow-auto min-h-0">

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { X, Calendar, Clock, Target, List, Play, Pause, RefreshCw } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -6,6 +6,7 @@ import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import api from '../services/api';
 import { toast } from 'sonner';
+import { useAuthStore } from '@/stores/authStore';
 
 interface Schedule {
     id: number;
@@ -43,6 +44,15 @@ const ScheduleModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, schedule
     const [loading, setLoading] = useState(false);
     const [campaigns, setCampaigns] = useState<Campaign[]>([]);
     const [lists, setLists] = useState<ListItem[]>([]);
+
+    // Get user's allowed campaigns from auth store - select raw data to avoid loops
+    const sessionCampaigns = useAuthStore(state => state.session?.campaigns);
+
+    // Memoize the campaign IDs to avoid recalculating on every render
+    const userCampaignIds = useMemo(() =>
+        (sessionCampaigns || []).map(c => c.id),
+        [sessionCampaigns]
+    );
 
     const [formData, setFormData] = useState({
         schedule_type: 'campaign' as 'list' | 'campaign',
@@ -91,13 +101,25 @@ const ScheduleModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, schedule
                 });
             } else if (defaultDate) {
                 // New schedule with default date
+                // Set default time to current time + 5 minutes, rounded to next 5-minute interval
+                const now = new Date();
+                now.setMinutes(now.getMinutes() + 5);
+                const roundedMinutes = Math.ceil(now.getMinutes() / 5) * 5;
+                now.setMinutes(roundedMinutes);
+                const defaultTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes() % 60).padStart(2, '0')}`;
+
+                // Use today's date if defaultDate is in the past
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const selectedDate = defaultDate >= today ? defaultDate : new Date();
+
                 setFormData(prev => ({
                     ...prev,
                     schedule_type: 'campaign',
                     target_id: '',
                     action: 'activate',
-                    scheduled_date: defaultDate.toISOString().slice(0, 10),
-                    scheduled_time: '08:00',
+                    scheduled_date: selectedDate.toISOString().slice(0, 10),
+                    scheduled_time: defaultTime,
                     end_date: '',
                     end_time: '',
                     recurring: 'none'
@@ -108,12 +130,23 @@ const ScheduleModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, schedule
 
     const fetchTargets = async () => {
         try {
+            // Fetch both campaigns and lists
             const [campaignsRes, listsRes] = await Promise.all([
                 api.getScheduleTargetCampaigns(),
                 api.getScheduleTargetLists()
             ]);
-            setCampaigns(campaignsRes as Campaign[]);
-            setLists(listsRes as ListItem[]);
+
+            // Filter campaigns to only those the user has access to
+            const filteredCampaigns = (campaignsRes as Campaign[]).filter(campaign =>
+                userCampaignIds.includes(campaign.campaign_id)
+            );
+            setCampaigns(filteredCampaigns);
+
+            // Filter lists to only those belonging to user's campaigns
+            const filteredLists = (listsRes as ListItem[]).filter(list =>
+                userCampaignIds.includes(list.campaign_id)
+            );
+            setLists(filteredLists);
         } catch (error) {
             console.error('Error fetching targets:', error);
         }
@@ -124,6 +157,15 @@ const ScheduleModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, schedule
 
         if (!formData.target_id || !formData.scheduled_date || !formData.scheduled_time) {
             toast.error('Por favor completa todos los campos requeridos');
+            return;
+        }
+
+        // Validate that scheduled date/time is not in the past
+        const scheduledDateTime = new Date(`${formData.scheduled_date}T${formData.scheduled_time}`);
+        const now = new Date();
+
+        if (scheduledDateTime <= now) {
+            toast.error('La fecha y hora de inicio debe ser mayor a la fecha y hora actual');
             return;
         }
 
@@ -283,6 +325,7 @@ const ScheduleModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, schedule
                                 type="date"
                                 value={formData.scheduled_date}
                                 onChange={(e) => setFormData(prev => ({ ...prev, scheduled_date: e.target.value }))}
+                                min={new Date().toISOString().slice(0, 10)}
                                 required
                             />
                         </div>
@@ -292,6 +335,9 @@ const ScheduleModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, schedule
                                 type="time"
                                 value={formData.scheduled_time}
                                 onChange={(e) => setFormData(prev => ({ ...prev, scheduled_time: e.target.value }))}
+                                min={formData.scheduled_date === new Date().toISOString().slice(0, 10)
+                                    ? `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`
+                                    : undefined}
                                 required
                             />
                         </div>

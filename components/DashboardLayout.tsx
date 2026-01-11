@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Button } from "./ui/button";
 import {
   Tooltip,
@@ -24,6 +24,8 @@ import {
   ListChecks,
   PhoneOutgoing,
   Calendar,
+  Pin,
+  PinOff,
 } from "lucide-react";
 import { cn } from "./ui/utils";
 import { ImageWithFallback } from "./figma/ImageWithFallback";
@@ -36,6 +38,7 @@ import logoChock from "./figma/logoChock.jpg";
 interface DashboardLayoutProps {
   children: React.ReactNode;
   username: string;
+  userLevel: number;
   onLogout: () => void;
   onNavigate?: (menuId: string) => void;
   currentPage?: string;
@@ -45,59 +48,82 @@ interface MenuItem {
   id: string;
   label: string;
   icon: React.ElementType;
+  shortcut?: string;
+  shortcutKey?: string;
 }
 
-const menuItems: MenuItem[] = [
+interface MenuGroup {
+  title: string;
+  items: MenuItem[];
+}
+
+const MENU_GROUPS: MenuGroup[] = [
   {
-    id: "dashboard",
-    label: "Dashboard",
-    icon: LayoutDashboard,
+    title: "Operación",
+    items: [
+      {
+        id: "campaigns",
+        label: "Campañas",
+        icon: PhoneCall,
+        shortcut: "Alt+C",
+        shortcutKey: "c",
+      },
+      {
+        id: "scheduler",
+        label: "Programador",
+        icon: Calendar,
+        shortcut: "Alt+P",
+        shortcutKey: "p",
+      },
+      {
+        id: "audio",
+        label: "Audios",
+        icon: Music,
+        shortcut: "Alt+A",
+        shortcutKey: "a",
+      },
+    ]
   },
   {
-    id: "campaigns",
-    label: "Campañas",
-    icon: PhoneCall,
-  },
-  {
-    id: "audio",
-    label: "Audios",
-    icon: Music,
-  },
-  {
-    id: "blacklist",
-    label: "Blacklist",
-    icon: ShieldBan,
-  },
-  {
-    id: "whitelist",
-    label: "Whitelist",
-    icon: ListChecks,
-  },
-  {
-    id: "callerid-pools",
-    label: "CallerID Pools",
-    icon: PhoneOutgoing,
-  },
-  {
-    id: "scheduler",
-    label: "Programador",
-    icon: Calendar,
-  },
-  //
-  //    id: "agents",
-  //    label: "Monitor de Agentes",
-  //  icon: Activity,
-  // },
+    title: "Configuración",
+    items: [
+      {
+        id: "callerid-pools",
+        label: "CallerID Pools",
+        icon: PhoneOutgoing,
+        shortcut: "Alt+I",
+        shortcutKey: "i",
+      },
+      {
+        id: "blacklist",
+        label: "Blacklist",
+        icon: ShieldBan,
+        shortcut: "Alt+B",
+        shortcutKey: "b",
+      },
+      {
+        id: "whitelist",
+        label: "Whitelist",
+        icon: ListChecks,
+        shortcut: "Alt+W",
+        shortcutKey: "w",
+      },
+    ]
+  }
 ];
 
 export function DashboardLayout({
   children,
   username,
+  userLevel,
   onLogout,
   onNavigate,
   currentPage = "dashboard",
 }: DashboardLayoutProps) {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false); // Collapsed by default
+  const [isPinned, setIsPinned] = useState(() => {
+    return localStorage.getItem("sidebarPinned") === "true";
+  });
+  const [isSidebarOpen, setIsSidebarOpen] = useState(isPinned); // Initial state depends on pin
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] =
     useState(false);
   const [activeMenu, setActiveMenu] = useState(currentPage);
@@ -106,6 +132,15 @@ export function DashboardLayout({
   const [favoriteMenu, setFavoriteMenu] = useState<
     string | null
   >(null);
+
+  // Filter menu groups based on user level
+  const menuGroups = useMemo(() => {
+    if (userLevel < 9) {
+      // Filter out Configuration group
+      return MENU_GROUPS.filter(group => group.title !== "Configuración");
+    }
+    return MENU_GROUPS;
+  }, [userLevel]);
 
   // Load favorite menu from localStorage
   useEffect(() => {
@@ -120,13 +155,75 @@ export function DashboardLayout({
     setActiveMenu(currentPage);
   }, [currentPage]);
 
+  // Handle keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore if input/textarea is focused
+      if (
+        document.activeElement?.tagName === "INPUT" ||
+        document.activeElement?.tagName === "TEXTAREA"
+      ) {
+        return;
+      }
+
+      // Sidebar Pin Toggle: Alt + S
+      if (e.altKey && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        const newPinnedState = !isPinned; // Use functional update pattern not possible here easily without ref, relying on state closure which might be stale?
+        // Actually, let's just leave it open until explicit mouse leave or keep it open for now.
+        // Usually standard behavior is it stays open until mouse leaves.
+        // If we pinned, ensure it stays open (it already is).
+      }
+
+      if (e.altKey) {
+        const key = e.key.toLowerCase();
+
+        if (key === 's') {
+          e.preventDefault();
+          togglePin(e as any); // Use the function which handles state logic
+          return;
+        }
+
+        // Check menu shortcuts
+        for (const group of menuGroups) {
+          const item = group.items.find(i => i.shortcutKey === key);
+          if (item) {
+            e.preventDefault();
+            handleMenuClick(item.id);
+            return;
+          }
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isPinned, onNavigate, menuGroups]); // Re-bind when isPinned/navigate changes to capture fresh state/closure
+
   // Handle sidebar hover
   const handleSidebarMouseEnter = () => {
-    setIsSidebarOpen(true);
+    if (!isPinned) {
+      setIsSidebarOpen(true);
+    }
   };
 
   const handleSidebarMouseLeave = () => {
-    setIsSidebarOpen(false);
+    if (!isPinned) {
+      setIsSidebarOpen(false);
+    }
+  };
+
+  const togglePin = (e: React.MouseEvent) => {
+    e?.stopPropagation && e.stopPropagation();
+    // Use functional update to ensure we always have latest state even if called from stale closure event
+    setIsPinned(prev => {
+      const next = !prev;
+      localStorage.setItem("sidebarPinned", String(next));
+      if (next) {
+        setIsSidebarOpen(true); // Ensure open if pinning
+      }
+      return next;
+    });
   };
 
   const handleMenuClick = (menuId: string) => {
@@ -152,10 +249,20 @@ export function DashboardLayout({
       // Set as favorite
       setFavoriteMenu(menuId);
       localStorage.setItem("favoriteMenu", menuId);
-      const menuItem = menuItems.find(
-        (item) => item.id === menuId,
-      );
-      toast.success(`${menuItem?.label} marcado como favorito`);
+
+      // Find item in groups
+      let menuItem: MenuItem | undefined;
+      for (const group of menuGroups) {
+        const found = group.items.find((item) => item.id === menuId);
+        if (found) {
+          menuItem = found;
+          break;
+        }
+      }
+
+      if (menuItem) {
+        toast.success(`${menuItem.label} marcado como favorito`);
+      }
     }
   };
 
@@ -164,23 +271,34 @@ export function DashboardLayout({
       {/* Logo Section */}
       <div
         className={cn(
-          "flex items-center justify-center transition-all duration-300",
-          isSidebarOpen ? "px-4 py-4" : "px-2 py-3",
+          "flex items-center transition-all duration-300 relative",
+          isSidebarOpen ? "justify-between px-4 py-4" : "justify-center px-2 py-3",
         )}
       >
         <div className={cn(
-          "overflow-hidden rounded-lg",
+          "overflow-hidden rounded-lg transition-all duration-300",
           isSidebarOpen ? "w-40 h-16" : "w-14 h-14",
         )}>
           <ImageWithFallback
             src={logoChock}
             alt="GesCall Logo"
-            className={cn(
-              "object-cover transition-all duration-300 scale-125",
-              isSidebarOpen ? "w-full h-full" : "w-full h-full",
-            )}
+            className="w-full h-full object-cover scale-125 mix-blend-multiply contrast-125"
           />
         </div>
+
+        {/* Pin Toggle Button */}
+        {isSidebarOpen && (
+          <button
+            onClick={togglePin}
+            className={cn(
+              "absolute top-2 right-2 p-1.5 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors",
+              isPinned && "text-blue-600 bg-blue-50 hover:bg-blue-100 hover:text-blue-700"
+            )}
+            title={isPinned ? "Desanclar barra lateral (Alt+S)" : "Anclar barra lateral (Alt+S)"}
+          >
+            {isPinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
+          </button>
+        )}
       </div>
 
       <Separator />
@@ -188,77 +306,112 @@ export function DashboardLayout({
       {/* Navigation */}
       <ScrollArea className="flex-1 px-3 py-4">
         <TooltipProvider>
-          <nav className="space-y-1">
-            {menuItems.map((item) => (
-              <div key={item.id}>
-                {!isSidebarOpen ? (
-                  <Tooltip delayDuration={0}>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant={
-                          activeMenu === item.id
-                            ? "secondary"
-                            : "ghost"
-                        }
-                        className="w-full justify-center px-2 relative"
-                        onClick={() => handleMenuClick(item.id)}
-                      >
-                        <item.icon className="w-5 h-5 flex-shrink-0" />
-                        {favoriteMenu === item.id && (
-                          <div className="absolute bottom-1 right-1">
-                            <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" />
-                          </div>
-                        )}
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">
-                      <div className="flex items-center gap-2">
-                        <p>{item.label}</p>
-                        {favoriteMenu === item.id && (
-                          <Star className="w-3 h-3 fill-yellow-500 text-yellow-500" />
-                        )}
-                      </div>
-                    </TooltipContent>
-                  </Tooltip>
-                ) : (
-                  <Button
-                    variant={
-                      activeMenu === item.id
-                        ? "secondary"
-                        : "ghost"
-                    }
-                    className="w-full justify-start gap-3 pr-2"
-                    onClick={() => handleMenuClick(item.id)}
-                  >
-                    <item.icon className="w-5 h-5 flex-shrink-0" />
-                    <span className="flex-1 text-left">
-                      {item.label}
-                    </span>
-                    <div
-                      onClick={(e) =>
-                        handleToggleFavorite(item.id, e)
-                      }
-                      className={cn(
-                        "p-1 rounded hover:bg-slate-200/50 transition-colors duration-200 ease-out cursor-pointer",
-                        favoriteMenu === item.id &&
-                        "text-yellow-500",
-                      )}
-                    >
-                      <Star
-                        className={cn(
-                          "w-4 h-4",
-                          favoriteMenu === item.id &&
-                          "fill-yellow-500",
-                        )}
-                      />
-                    </div>
-                  </Button>
+          <nav className="flex flex-col gap-6">
+            {menuGroups.map((group, groupIndex) => (
+              <div key={group.title} className="flex flex-col gap-1">
+                {/* Group Title - Only visible when open */}
+                {isSidebarOpen && (
+                  <h4 className="px-2 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                    {group.title}
+                  </h4>
                 )}
+
+                {/* Group Separator - Only visible when closed (except first group) */}
+                {!isSidebarOpen && groupIndex > 0 && (
+                  <div className="my-1.5 mx-2 h-px bg-slate-100" />
+                )}
+
+                <div className="space-y-1">
+                  {group.items.map((item) => (
+                    <div key={item.id}>
+                      {!isSidebarOpen ? (
+                        <Tooltip delayDuration={0}>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant={
+                                activeMenu === item.id
+                                  ? "secondary"
+                                  : "ghost"
+                              }
+                              className={cn(
+                                "w-full justify-center px-2 relative h-9",
+                                activeMenu === item.id
+                                  ? "bg-blue-50 text-blue-700 shadow-sm"
+                                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                              )}
+                              onClick={() => handleMenuClick(item.id)}
+                            >
+                              <item.icon className={cn("w-5 h-5 flex-shrink-0", activeMenu === item.id ? "text-blue-600" : "text-slate-500")} />
+                              {favoriteMenu === item.id && (
+                                <div className="absolute top-1 right-1">
+                                  <Star className="w-2 h-2 fill-yellow-400 text-yellow-400" />
+                                </div>
+                              )}
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent side="right" className="font-medium">
+                            <div className="flex items-center gap-2">
+                              <p>{item.label} <span className="text-slate-400 font-normal text-xs ml-1">({item.shortcut})</span></p>
+                              {favoriteMenu === item.id && (
+                                <Star className="w-3 h-3 fill-yellow-400 text-yellow-400" />
+                              )}
+                            </div>
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        <Button
+                          variant={
+                            activeMenu === item.id
+                              ? "secondary"
+                              : "ghost"
+                          }
+                          className={cn(
+                            "w-full justify-start gap-3 px-3 h-10 transition-all duration-200 group relative overflow-hidden",
+                            activeMenu === item.id
+                              ? "bg-blue-50/80 text-blue-700 shadow-sm font-medium"
+                              : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                          )}
+                          onClick={() => handleMenuClick(item.id)}
+                          title={item.shortcut ? `Atajo: ${item.shortcut}` : undefined}
+                        >
+                          {/* Active Indicator Pill */}
+                          {activeMenu === item.id && (
+                            <div className="absolute left-0 top-1/2 -translate-y-1/2 h-6 w-1 bg-blue-600 rounded-r-md" />
+                          )}
+
+                          <item.icon className={cn("w-4.5 h-4.5 flex-shrink-0 transition-colors", activeMenu === item.id ? "text-blue-600" : "text-slate-500 group-hover:text-slate-700")} />
+                          <span className="flex-1 text-left text-sm truncate flex items-center justify-between">
+                            {item.label}
+                          </span>
+                          <div
+                            onClick={(e) =>
+                              handleToggleFavorite(item.id, e)
+                            }
+                            className={cn(
+                              "p-1 rounded-md hover:bg-slate-200/50 transition-all duration-200 ease-out cursor-pointer opacity-0 group-hover:opacity-100",
+                              favoriteMenu === item.id &&
+                              "opacity-100 text-yellow-500",
+                            )}
+                          >
+                            <Star
+                              className={cn(
+                                "w-3.5 h-3.5",
+                                favoriteMenu === item.id ? "fill-yellow-400 text-yellow-400" : "text-slate-400"
+                              )}
+                            />
+                          </div>
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </nav>
         </TooltipProvider>
       </ScrollArea>
+
+
 
       {/* User Section at Bottom */}
       <Separator />
@@ -267,24 +420,7 @@ export function DashboardLayout({
           {!isSidebarOpen ? (
             // Collapsed state - Icon buttons stacked
             <div className="space-y-2">
-              <Tooltip delayDuration={0}>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    className="w-full justify-center px-2"
-                    onClick={() => setIsProfileModalOpen(true)}
-                  >
-                    <Avatar className="h-8 w-8">
-                      <AvatarFallback className="bg-blue-600 text-white">
-                        {username.charAt(0).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="right">
-                  <p>Perfil de Usuario</p>
-                </TooltipContent>
-              </Tooltip>
+
 
               <Tooltip delayDuration={0}>
                 <TooltipTrigger asChild>
@@ -305,35 +441,7 @@ export function DashboardLayout({
             // Expanded state - Full user card
             <div className="space-y-2">
               {/* User Profile Card */}
-              <div
-                className="flex items-center gap-3 p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors duration-200 ease-out cursor-pointer"
-                onClick={() => setIsProfileModalOpen(true)}
-              >
-                <Avatar className="h-10 w-10">
-                  <AvatarFallback className="bg-blue-600 text-white">
-                    {username.charAt(0).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm text-slate-900 truncate">
-                      {username}
-                    </p>
-                    {username === "desarrollo" && (
-                      <Badge
-                        variant="secondary"
-                        className="text-xs px-1.5 py-0"
-                      >
-                        DEV
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    Administrador
-                  </p>
-                </div>
-                <User className="w-4 h-4 text-slate-400" />
-              </div>
+
 
               {/* Logout Button */}
               <Button

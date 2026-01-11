@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { UserGreeting } from "./UserGreeting";
+import { StandardPageHeader } from "./ui/layout/StandardPageHeader";
 import { Badge } from "./ui/badge";
 import type { CampaignStatusRow, ListCountRow } from "@/services/vicibroker";
 import { useAuthStore } from "@/stores/authStore";
@@ -929,18 +929,8 @@ export function Dashboard({ username }: DashboardProps) {
 
   return (
     <ContextMenu items={dashboardMenuItems}>
-      <div className="flex flex-col h-full">
-        {/* Header - Static */}
-        <div className="flex items-center justify-between flex-shrink-0 mb-6">
-          <div className="flex items-center gap-4">
-            <div>
-              <h1 className="text-slate-900 mb-2">Dashboard</h1>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 flex-shrink-0">
-            <UserGreeting username={username} />
-          </div>
-        </div>
+      <div className="flex flex-col h-full p-6">
+        <StandardPageHeader title="Dashboard" username={username} />
 
         {/* Info de modo edición */}
         {isEditMode && (

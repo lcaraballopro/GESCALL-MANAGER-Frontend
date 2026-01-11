@@ -37,6 +37,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { StandardPageHeader } from "./ui/layout/StandardPageHeader";
 
 interface AudioFile {
     filename: string;
@@ -248,20 +249,21 @@ export function AudioManager() {
 
 
 
+    const user = useAuthStore(state => state.getUser());
+
     return (
-        <div className="flex flex-col h-[calc(100vh-6rem)] gap-6 p-2">
-            {/* Header */}
-            <div className="flex-none flex items-center justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-                        Gestión de Audios
-                    </h1>
+        <div className="flex flex-col h-full p-6 animate-in fade-in duration-500">
+            <StandardPageHeader
+                title="Gestión de Audios"
+                username={user?.name || ''}
+            >
+                <div className="w-full flex justify-end">
+                    <Button onClick={fetchAudioFiles} variant="outline" disabled={loading}>
+                        <RefreshCw className={`w-4 h-4 mr-2 ${loading ? "animate-spin" : ""}`} />
+                        Actualizar
+                    </Button>
                 </div>
-                <Button onClick={fetchAudioFiles} variant="outline" disabled={loading}>
-                    <RefreshCw className={`w-4 h-4 mr-2 ${loading ? "animate-spin" : ""}`} />
-                    Actualizar
-                </Button>
-            </div>
+            </StandardPageHeader>
 
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-6 min-h-0">
                 {/* Upload Zone - Left Column (1/3) */}

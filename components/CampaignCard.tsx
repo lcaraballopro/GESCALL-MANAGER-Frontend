@@ -2,34 +2,24 @@ import { useState } from "react";
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "./ui/card";
 import { Badge } from "./ui/badge";
-import { Button } from "./ui/button";
-import { Progress } from "./ui/progress";
+import { Skeleton } from "./ui/skeleton";
 import {
-  Phone,
+  ShieldAlert,
+  ShieldCheck,
+  PhoneCall,
+  Gauge,
   Users,
-  TrendingUp,
-  Clock,
-  Play,
-  Pause,
-  Edit,
-  Copy,
-  FileText,
-  Archive,
-  Trash2,
-  Settings,
-  BarChart3,
-  Download,
-  Upload,
-  Eye,
-  Loader2,
 } from "lucide-react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "./ui/tooltip";
 import { CampaignDetailsModal } from "./CampaignDetailsModal";
-import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 interface Campaign {
   id: string;
@@ -41,28 +31,32 @@ interface Campaign {
   dialingMethod: string;
   activeAgents: number;
   lastActivity: string;
+  hasCallerId?: boolean;
+  hasBlacklist?: boolean;
+  hasWhitelist?: boolean;
+  autoDialLevel?: string;
 }
 
 interface CampaignCardProps {
   campaign: Campaign;
+  onSelect?: (campaign: Campaign) => void;
 }
 
-export function CampaignCard({ campaign }: CampaignCardProps) {
+export function CampaignCard({ campaign, onSelect }: CampaignCardProps) {
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
-  // Check if data is still loading (only based on explicit loading indicator)
   const isLoading = campaign.dialingMethod === 'Cargando...';
 
   const getStatusColor = (status: string) => {
     switch (status) {
       case "active":
-        return "bg-green-500";
+        return "bg-emerald-500/10 text-emerald-700 border-emerald-200";
       case "paused":
-        return "bg-yellow-500";
+        return "bg-amber-500/10 text-amber-700 border-amber-200";
       case "inactive":
-        return "bg-slate-400";
+        return "bg-slate-100 text-slate-600 border-slate-200";
       default:
-        return "bg-slate-400";
+        return "bg-slate-100 text-slate-600 border-slate-200";
     }
   };
 
@@ -79,176 +73,171 @@ export function CampaignCard({ campaign }: CampaignCardProps) {
     }
   };
 
-  const progressPercentage = campaign.totalLeads > 0
-    ? (campaign.contactedLeads / campaign.totalLeads) * 100
-    : 0;
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-
-    if (diffMins < 60) return `Hace ${diffMins} min`;
-    if (diffMins < 1440)
-      return `Hace ${Math.floor(diffMins / 60)} hrs`;
-    return `Hace ${Math.floor(diffMins / 1440)} días`;
+  const handleClick = () => {
+    if (onSelect) {
+      onSelect(campaign);
+    } else {
+      setIsDetailsOpen(true);
+    }
   };
 
-  // Menú contextual para cada campaña
-  const campaignMenuItems = [
-    {
-      label: "Ver Detalles",
-      icon: <Eye className="w-4 h-4" />,
-      action: () => {
-        setIsDetailsOpen(true);
-      },
-    },
-    {
-      label:
-        campaign.status === "active"
-          ? "Pausar Campaña"
-          : "Reanudar Campaña",
-      icon:
-        campaign.status === "active" ? (
-          <Pause className="w-4 h-4" />
-        ) : (
-          <Play className="w-4 h-4" />
-        ),
-      action: () => {
-        const action =
-          campaign.status === "active"
-            ? "pausada"
-            : "reanudada";
-        toast.success(`Campaña ${action}: ${campaign.name}`);
-      },
-      separator: true,
-    },
-    {
-      label: "Editar Campaña",
-      icon: <Edit className="w-4 h-4" />,
-      action: () => {
-        toast.info(`Editando: ${campaign.name}`);
-      },
-    },
-    {
-      label: "Duplicar Campaña",
-      icon: <Copy className="w-4 h-4" />,
-      action: () => {
-        toast.success(
-          `Campaña duplicada: ${campaign.name} (copia)`,
-        );
-      },
-    },
-    {
-      label: "Configuración",
-      icon: <Settings className="w-4 h-4" />,
-      action: () => {
-        toast.info(`Configurando: ${campaign.name}`);
-      },
-      separator: true,
-    },
-    {
-      label: "Ver Reportes",
-      icon: <BarChart3 className="w-4 h-4" />,
-      action: () => {
-        toast.info(`Abriendo reportes de: ${campaign.name}`);
-      },
-    },
-    {
-      label: "Exportar Datos",
-      icon: <Download className="w-4 h-4" />,
-      action: () => {
-        toast.success(`Exportando datos de: ${campaign.name}`);
-      },
-    },
-    {
-      label: "Importar Leads",
-      icon: <Upload className="w-4 h-4" />,
-      action: () => {
-        toast.info(`Importando leads a: ${campaign.name}`);
-      },
-      separator: true,
-    },
-    {
-      label: "Archivar",
-      icon: <Archive className="w-4 h-4" />,
-      action: () => {
-        toast.success(`Campaña archivada: ${campaign.name}`);
-      },
-    },
-    {
-      label: "Eliminar",
-      icon: <Trash2 className="w-4 h-4" />,
-      action: () => {
-        toast.error(`Campaña eliminada: ${campaign.name}`);
-      },
-      variant: "danger" as const,
-    },
-  ];
+  if (isLoading) {
+    return (
+      <Card className="border-slate-200 shadow-sm overflow-hidden h-[110px]">
+        <CardContent className="p-3 space-y-2">
+          <div className="flex justify-between items-start">
+            <Skeleton className="h-4 w-3/4 rounded-md" />
+            <Skeleton className="h-4 w-12 rounded-full" />
+          </div>
+          <Skeleton className="h-[1px] w-full" />
+          <div className="flex justify-between items-center pt-1">
+            <div className="flex gap-2">
+              <Skeleton className="h-5 w-16 rounded-md" />
+              <Skeleton className="h-5 w-16 rounded-md" />
+            </div>
+            <div className="flex gap-1">
+              <Skeleton className="h-5 w-5 rounded-md" />
+              <Skeleton className="h-5 w-5 rounded-md" />
+            </div>
+          </div>
+        </CardContent>
+        <Skeleton className="h-1 w-full absolute bottom-0" />
+      </Card>
+    );
+  }
+
+  const progressPercentage =
+    campaign.totalLeads > 0
+      ? (campaign.contactedLeads / campaign.totalLeads) * 100
+      : 0;
 
   return (
     <>
       <Card
-        className="hover:shadow-lg transition-shadow duration-300 ease-out cursor-pointer"
-        onClick={() => setIsDetailsOpen(true)}
+        className="group relative border border-slate-200 shadow-sm hover:shadow-md hover:border-blue-300 transition-all duration-300 cursor-pointer overflow-hidden bg-white rounded-xl"
+        onClick={handleClick}
       >
-        <CardHeader>
-          <div className="flex items-start justify-between">
-            <div className="flex-1">
-              <CardTitle className="mb-2">
-                {campaign.name}
-              </CardTitle>
-            </div>
+        <CardContent className="p-3 flex flex-col gap-1.5">
+
+          {/* Header: Name and Status */}
+          <div className="flex items-start justify-between gap-2 h-[2rem]">
+            <h3 className="font-semibold text-slate-900 text-[13px] leading-tight line-clamp-2 tracking-tight group-hover:text-blue-600 transition-colors pt-0.5" title={campaign.name}>
+              {campaign.name}
+            </h3>
             <Badge
-              className={`${getStatusColor(campaign.status)} text-white`}
+              variant="outline"
+              className={cn(
+                "px-1.5 py-0 text-[10px] font-semibold border transition-colors pointer-events-none capitalize shrink-0 h-fit",
+                getStatusColor(campaign.status)
+              )}
             >
               {getStatusText(campaign.status)}
             </Badge>
           </div>
-        </CardHeader>
 
-        <CardContent className="space-y-4">
-          {/* Progress */}
-          <div>
-            <div className="flex justify-between mb-2">
-              <span className="text-slate-600 flex items-center gap-2">
-                Progreso
-                {isLoading ? (
-                  <Loader2 className="w-3 h-3 animate-spin text-slate-400" />
-                ) : campaign.totalLeads === 0 ? (
-                  <span className="text-amber-600 font-medium">(Sin listas activas)</span>
-                ) : (
-                  <span>({progressPercentage.toFixed(2)}%)</span>
-                )}
-              </span>
-              <span className={`text-slate-900 ${isLoading ? 'text-slate-400' : ''}`}>
-                {isLoading ? (
-                  <span className="flex items-center gap-1">
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                    Cargando...
-                  </span>
-                ) : (
-                  <>
-                    {campaign.contactedLeads.toLocaleString()} de {" "}
-                    {campaign.totalLeads.toLocaleString()} leads
-                  </>
-                )}
-              </span>
+          {/* Divider - Bleeding full width */}
+          <div className="h-[1px] bg-slate-100 -mx-3 my-0.5" />
+
+          {/* Body: Details & Metrics */}
+          <div className="flex items-center justify-between pb-0.5">
+            <div className="flex items-center gap-2">
+
+              {/* Auto Dial Level */}
+              <div className="flex items-center gap-1 px-1.5 py-0.5 bg-slate-50 border border-slate-100 rounded-md text-[10px] font-medium text-slate-600" title="Nivel de Auto-Marcado">
+                <Gauge className="w-3 h-3 text-slate-400" />
+                <span className="tabular-nums">{campaign.autoDialLevel || '1.0'}</span>
+              </div>
+
+              {/* Leads Metric with Icon */}
+              <div className="flex items-center gap-1 text-[10px] font-medium text-slate-600" title="Leads Contactados / Total">
+                <Users className="w-3 h-3 text-slate-400" />
+                <span className="tabular-nums">
+                  {campaign.contactedLeads.toLocaleString()}
+                  <span className="text-slate-300 mx-0.5">/</span>
+                  {campaign.totalLeads.toLocaleString()}
+                </span>
+              </div>
             </div>
-            <Progress
-              value={isLoading ? 0 : progressPercentage}
-              className={`h-2 ${isLoading ? 'animate-pulse' : ''}`}
-            />
+
+            {/* Feature Icons */}
+            <div className="flex items-center gap-1">
+              <TooltipProvider delayDuration={0}>
+                {/* Caller ID */}
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div className={cn(
+                      "p-0.5 rounded-md transition-all duration-200",
+                      campaign.hasCallerId
+                        ? "bg-blue-50 text-blue-600"
+                        : "text-slate-300 bg-slate-50/50"
+                    )}>
+                      <PhoneCall className="w-3 h-3" />
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" className="text-xs">
+                    <p>{campaign.hasCallerId ? "Caller ID Activo" : "Caller ID Inactivo"}</p>
+                  </TooltipContent>
+                </Tooltip>
+
+                {/* Whitelist */}
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div className={cn(
+                      "p-0.5 rounded-md transition-all duration-200",
+                      campaign.hasWhitelist
+                        ? "bg-emerald-50 text-emerald-600"
+                        : "text-slate-300 bg-slate-50/50"
+                    )}>
+                      <ShieldCheck className="w-3 h-3" />
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" className="text-xs">
+                    <p>{campaign.hasWhitelist ? "Lista Blanca Activa" : "Lista Blanca Inactiva"}</p>
+                  </TooltipContent>
+                </Tooltip>
+
+                {/* Blacklist */}
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div className={cn(
+                      "p-0.5 rounded-md transition-all duration-200",
+                      campaign.hasBlacklist
+                        ? "bg-rose-50 text-rose-600"
+                        : "text-slate-300 bg-slate-50/50"
+                    )}>
+                      <ShieldAlert className="w-3 h-3" />
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" className="text-xs">
+                    <p>{campaign.hasBlacklist ? "Lista Negra (DNC) Activa" : "Lista Negra Inactiva"}</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            </div>
           </div>
         </CardContent>
+
+        {/* Progress Bar - Sleek Bottom Edge */}
+        <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-50">
+          <div
+            className={cn(
+              "h-full transition-all duration-500 ease-out",
+              campaign.status === 'active'
+                ? "bg-gradient-to-r from-emerald-400 to-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.3)]"
+                : "bg-slate-300"
+            )}
+            style={{ width: `${Math.min(100, progressPercentage)}%` }}
+          />
+        </div>
       </Card>
 
-      <CampaignDetailsModal
-        isOpen={isDetailsOpen}
-        onClose={() => setIsDetailsOpen(false)}
-        campaign={campaign}
-      />
+      {!onSelect && (
+        <CampaignDetailsModal
+          isOpen={isDetailsOpen}
+          onClose={() => setIsDetailsOpen(false)}
+          campaign={campaign}
+        />
+      )}
     </>
   );
 }

@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "./ui/button";
+import { StandardPageHeader } from "./ui/layout/StandardPageHeader";
+import { useAuthStore } from "@/stores/authStore";
 import { Input } from "./ui/input";
 import { Search, Plus, Trash2, ArrowLeft, ArrowRight, CheckCircle, XCircle, ListChecks, ToggleLeft, ToggleRight, Filter, FilterX } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
@@ -44,8 +46,7 @@ export function WhitelistManager() {
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // Validation state
-    const [validateNumber, setValidateNumber] = useState("");
-    const [validationResult, setValidationResult] = useState<{ valid: boolean; message?: string; prefix?: WhitelistPrefix } | null>(null);
+
 
     // Delete dialog
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -156,23 +157,7 @@ export function WhitelistManager() {
         }
     };
 
-    const handleValidateNumber = async () => {
-        if (!validateNumber.trim()) return;
 
-        const cleanNumber = validateNumber.replace(/[^0-9]/g, '');
-        if (cleanNumber.length !== 10) {
-            setValidationResult({ valid: false, message: "El número debe tener 10 dígitos" });
-            return;
-        }
-
-        try {
-            const response = await apiService.validateWhitelistNumber(cleanNumber);
-            setValidationResult(response);
-        } catch (error) {
-            console.error("Error validating number:", error);
-            setValidationResult({ valid: false, message: "Error de validación" });
-        }
-    };
 
     const handleApplyFilter = async () => {
         setIsApplyingFilter(true);
@@ -208,47 +193,16 @@ export function WhitelistManager() {
         }
     };
 
+    const user = useAuthStore(state => state.getUser());
+
     return (
-        <div className="flex flex-col h-full animate-in fade-in duration-500">
-            {/* Header */}
-            <div className="flex-shrink-0 mb-6">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-2xl font-bold text-slate-900 tracking-tight mb-1">Lista Blanca (Prefijos)</h1>
-                        <p className="text-slate-500 text-sm">Administra los prefijos de 3 dígitos aceptados para planes de marcado de 10 dígitos.</p>
-                    </div>
-                </div>
-            </div>
-
-            {/* Validation Section */}
-            <div className="flex-shrink-0 mb-6 p-4 bg-slate-50 rounded-lg border">
-                <h2 className="text-sm font-semibold text-slate-700 mb-2">Validar Número</h2>
-                <div className="flex gap-2 items-center">
-                    <Input
-                        placeholder="Ingresa un número de 10 dígitos..."
-                        value={validateNumber}
-                        onChange={(e) => {
-                            setValidateNumber(e.target.value.replace(/[^0-9]/g, ''));
-                            setValidationResult(null);
-                        }}
-                        className="max-w-xs"
-                        maxLength={10}
-                    />
-                    <Button onClick={handleValidateNumber} variant="outline">
-                        Validar
-                    </Button>
-                    {validationResult && (
-                        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm ${validationResult.valid ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                            {validationResult.valid ? <CheckCircle className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
-                            {validationResult.valid ? `Aceptado (${validationResult.prefix?.description || validationResult.prefix?.prefix})` : validationResult.message}
-                        </div>
-                    )}
-                </div>
-            </div>
-
-            {/* Filters & Actions */}
-            <div className="flex-shrink-0 mb-6">
-                <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+        <div className="flex flex-col h-full p-6 animate-in fade-in duration-500">
+            <StandardPageHeader
+                title="Lista Blanca (Prefijos)"
+                username={user?.name || ''}
+                description="Administra los prefijos de 3 dígitos aceptados para planes de marcado de 10 dígitos."
+            >
+                <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between w-full">
                     <div className="relative flex-1 sm:max-w-xs w-full">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                         <Input
@@ -259,30 +213,30 @@ export function WhitelistManager() {
                         />
                     </div>
                     <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
-                        <Button onClick={() => setIsAddModalOpen(true)}>
-                            <Plus className="w-4 h-4 mr-2" />
-                            Añadir Prefijo
+                        <Button
+                            onClick={handleClearFilter}
+                            variant="ghost"
+                            disabled={isClearingFilter}
+                            className="text-slate-500 hover:text-slate-700"
+                        >
+                            <FilterX className="w-4 h-4 mr-2" />
+                            {isClearingFilter ? "Limpiando..." : "Limpiar Filtro"}
                         </Button>
                         <Button
                             onClick={handleApplyFilter}
-                            variant="default"
-                            className="bg-green-600 hover:bg-green-700"
+                            variant="outline"
                             disabled={isApplyingFilter || prefixes.filter(p => p.is_active).length === 0}
                         >
                             <Filter className="w-4 h-4 mr-2" />
                             {isApplyingFilter ? "Aplicando..." : "Aplicar Filtro"}
                         </Button>
-                        <Button
-                            onClick={handleClearFilter}
-                            variant="outline"
-                            disabled={isClearingFilter}
-                        >
-                            <FilterX className="w-4 h-4 mr-2" />
-                            {isClearingFilter ? "Limpiando..." : "Limpiar Filtro"}
+                        <Button onClick={() => setIsAddModalOpen(true)}>
+                            <Plus className="w-4 h-4 mr-2" />
+                            Añadir Prefijo
                         </Button>
                     </div>
                 </div>
-            </div>
+            </StandardPageHeader>
 
             {/* Content */}
             <div className="flex-1 overflow-auto min-h-0 bg-white rounded-lg border shadow-sm">

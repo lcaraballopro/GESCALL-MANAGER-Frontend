@@ -36,10 +36,15 @@ interface Campaign {
   dialingMethod: string;
   activeAgents: number;
   lastActivity: string;
+  hasCallerId?: boolean;
+  hasBlacklist?: boolean;
+  hasWhitelist?: boolean;
+  autoDialLevel?: string;
 }
 
 interface CampaignImmersiveViewProps {
   campaigns: Campaign[];
+  onSelectCampaign?: (campaign: Campaign) => void;
 }
 
 const getStatusConfig = (
@@ -69,6 +74,7 @@ const getStatusConfig = (
 
 export function CampaignImmersiveView({
   campaigns,
+  onSelectCampaign,
 }: CampaignImmersiveViewProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isAutoRotating, setIsAutoRotating] = useState(true);
@@ -220,11 +226,22 @@ export function CampaignImmersiveView({
                     {campaign.dialingMethod}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 px-4 py-2 bg-blue-50 rounded-lg">
-                  <Activity className="w-5 h-5 text-blue-600" />
-                  <span className="text-blue-900">
-                    {campaign.activeAgents} agentes activos
-                  </span>
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-2 px-4 py-2 bg-blue-50 rounded-lg">
+                    <Activity className="w-5 h-5 text-blue-600" />
+                    <span className="text-blue-900">
+                      {campaign.activeAgents} agentes activos
+                    </span>
+                  </div>
+                  {onSelectCampaign && (
+                    <Button
+                      onClick={() => onSelectCampaign(campaign)}
+                      className="gap-2"
+                    >
+                      <Eye className="w-4 h-4" />
+                      Ver Detalles
+                    </Button>
+                  )}
                 </div>
               </div>
 

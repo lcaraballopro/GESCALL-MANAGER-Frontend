@@ -42,7 +42,8 @@ class SocketService {
       transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionDelay: 1000,
-      reconnectionAttempts: 5,
+      reconnectionAttempts: 10,
+      timeout: 120000, // 2 minutes connection timeout for large uploads
     });
 
     this.socket.on('connect', () => {

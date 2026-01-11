@@ -10,8 +10,9 @@ import {
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Progress } from './ui/progress';
-import { 
-  MoreHorizontal, 
+import { Skeleton } from './ui/skeleton';
+import {
+  MoreHorizontal,
   Eye,
   Play,
   Pause,
@@ -44,13 +45,18 @@ interface Campaign {
   dialingMethod: string;
   activeAgents: number;
   lastActivity: string;
+  hasCallerId?: boolean;
+  hasBlacklist?: boolean;
+  hasWhitelist?: boolean;
+  autoDialLevel?: string;
 }
 
 interface CampaignListViewProps {
   campaigns: Campaign[];
+  onSelectCampaign?: (campaign: Campaign) => void;
 }
 
-export function CampaignListView({ campaigns }: CampaignListViewProps) {
+export function CampaignListView({ campaigns, onSelectCampaign }: CampaignListViewProps) {
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
@@ -85,7 +91,7 @@ export function CampaignListView({ campaigns }: CampaignListViewProps) {
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffMins = Math.floor(diffMs / 60000);
-    
+
     if (diffMins < 60) return `Hace ${diffMins} min`;
     if (diffMins < 1440) return `Hace ${Math.floor(diffMins / 60)} hrs`;
     return `Hace ${Math.floor(diffMins / 1440)} días`;
@@ -93,8 +99,12 @@ export function CampaignListView({ campaigns }: CampaignListViewProps) {
 
   const handleOpenDetails = (campaign: Campaign, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    setSelectedCampaign(campaign);
-    setIsDetailsOpen(true);
+    if (onSelectCampaign) {
+      onSelectCampaign(campaign);
+    } else {
+      setSelectedCampaign(campaign);
+      setIsDetailsOpen(true);
+    }
   };
 
   // Función para crear menú contextual por campaña
@@ -192,49 +202,81 @@ export function CampaignListView({ campaigns }: CampaignListViewProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-            {campaigns.map((campaign) => {
-              const progressPercentage =
-                (campaign.contactedLeads / campaign.totalLeads) * 100;
+              {campaigns.map((campaign) => {
+                const progressPercentage =
+                  (campaign.contactedLeads / campaign.totalLeads) * 100;
+                const isLoading = campaign.dialingMethod === 'Cargando...';
 
-              return (
-                <TableRow 
-                  key={campaign.id}
-                  className="cursor-pointer hover:bg-slate-50 transition-colors duration-200 ease-out"
-                  onClick={() => handleOpenDetails(campaign)}
-                >
+                return (
+                  <TableRow
+                    key={campaign.id}
+                    className={`transition-colors duration-200 ease-out ${isLoading
+                      ? 'cursor-wait'
+                      : 'cursor-pointer hover:bg-slate-50'
+                      }`}
+                    onClick={() => !isLoading && handleOpenDetails(campaign)}
+                  >
                     <TableCell>
                       <div>
-                        <div className="text-slate-900">{campaign.name}</div>
-                        <div className="text-slate-500">ID: {campaign.id}</div>
+                        {isLoading ? (
+                          <div className="space-y-1">
+                            <Skeleton className="h-4 w-32" />
+                            <Skeleton className="h-3 w-20" />
+                          </div>
+                        ) : (
+                          <>
+                            <div className="text-slate-900">{campaign.name}</div>
+                            <div className="text-slate-500">ID: {campaign.id}</div>
+                          </>
+                        )}
                       </div>
                     </TableCell>
-                    
+
                     <TableCell>
-                      <div className="w-70">
-                        <div className="flex justify-between mb-1">
-                          <span className="text-slate-600">
-                            {campaign.contactedLeads} / {campaign.totalLeads}
-                          </span>
+                      {isLoading ? (
+                        <div className="w-40">
+                          <Skeleton className="h-3 w-24 mb-2" />
+                          <Skeleton className="h-2 w-full rounded-full" />
                         </div>
-                        <Progress value={progressPercentage} className="h-2" />
-                      </div>
+                      ) : (
+                        <div className="w-40">
+                          <div className="flex justify-between mb-1">
+                            <span className="text-slate-600">
+                              {campaign.contactedLeads} / {campaign.totalLeads}
+                            </span>
+                          </div>
+                          <Progress value={progressPercentage} className="h-2" />
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
-                      <div className="text-slate-900">{campaign.successRate}%</div>
+                      {isLoading ? (
+                        <Skeleton className="h-4 w-12" />
+                      ) : (
+                        <div className="text-slate-900">{campaign.successRate}%</div>
+                      )}
                     </TableCell>
                     <TableCell>
-                      <div className="text-slate-700">{campaign.dialingMethod}</div>
+                      {isLoading ? (
+                        <Skeleton className="h-4 w-24" />
+                      ) : (
+                        <div className="text-slate-700">{campaign.dialingMethod}</div>
+                      )}
                     </TableCell>
                     <TableCell>
-                      <Badge className={`${getStatusColor(campaign.status)} text-white`}>
-                        {getStatusText(campaign.status)}
-                      </Badge>
+                      {isLoading ? (
+                        <Skeleton className="h-5 w-16 rounded-full" />
+                      ) : (
+                        <Badge className={`${getStatusColor(campaign.status)} text-white`}>
+                          {getStatusText(campaign.status)}
+                        </Badge>
+                      )}
                     </TableCell>
                   </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                );
+              })}
+            </TableBody>
+          </Table>
         </div>
       </div>
 

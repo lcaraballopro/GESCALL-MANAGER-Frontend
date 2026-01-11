@@ -5,7 +5,7 @@ import api from '@/services/api';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { Phone, Clock, CheckCircle2, TrendingUp, Activity } from 'lucide-react';
-import { UserGreeting } from './UserGreeting';
+import { StandardPageHeader } from './ui/layout/StandardPageHeader';
 import { AgentMonitor } from './AgentMonitor';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from './ui/tabs';
 
@@ -141,25 +141,17 @@ export function Agents({ username }: AgentsProps) {
   };
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full p-6">
       {/* Header con Tabs - Static */}
-      <div className="flex-shrink-0 mb-6">
+      <StandardPageHeader
+        title="Agentes"
+        username={username}
+        description={activeTab === 'monitor'
+          ? 'Monitoreo en tiempo real del estado de todos los agentes'
+          : 'Vista de rendimiento y estadísticas de agentes'
+        }
+      >
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <div className="flex items-center justify-between gap-8 mb-4">
-            <div>
-              <h1 className="text-slate-900 mb-2">Agentes</h1>
-              <p className="text-slate-600">
-                {activeTab === 'monitor' 
-                  ? 'Monitoreo en tiempo real del estado de todos los agentes'
-                  : 'Vista de rendimiento y estadísticas de agentes'
-                }
-              </p>
-            </div>
-            <div className="flex-shrink-0">
-              <UserGreeting username={username} />
-            </div>
-          </div>
-
           <TabsList className="grid w-full max-w-md grid-cols-2">
             <TabsTrigger value="monitor" className="flex items-center gap-2">
               <Activity className="w-4 h-4" />
@@ -171,7 +163,7 @@ export function Agents({ username }: AgentsProps) {
             </TabsTrigger>
           </TabsList>
         </Tabs>
-      </div>
+      </StandardPageHeader>
 
       {/* Content - Scrollable */}
       <div className="flex-1 overflow-hidden min-h-0">
